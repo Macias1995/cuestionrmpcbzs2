@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Un mensaje para ti ✨</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&family=Cormorant+Garamond:ital,wght@0,500;1,400&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: radial-gradient(circle at 50% 50%, #111827 0%, #030712 100%);
+            color: #f3f4f6;
+            font-family: 'Poppins', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        #canvas-confetti {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 999;
+        }
+
+        .scene {
+            display: none;
+            width: 100%;
+            max-width: 550px;
+            background: rgba(31, 41, 55, 0.4);
+            padding: 25px 15px;
+            border-radius: 28px;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            animation: fadeIn 0.6s ease-out forwards;
+            position: relative;
+            z-index: 10;
+        }
+
+        .scene.active { display: block; }
+
+        h2 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.8rem;
+            color: #38bdf8;
+            margin-bottom: 5px;
+        }
+
+        .instruction {
+            font-size: 0.85rem;
+            color: #9ca3af;
+            margin-bottom: 15px;
+        }
+
+        /* BANCO DE PIEZAS DESORDENADAS */
+        .pieces-pool {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 12px;
+            border-radius: 16px;
+            margin-bottom: 15px;
+            min-height: 90px;
+            border: 1px dashed rgba(255, 255, 255, 0.1);
+        }
+
+        /* TABLERO DESTINO (4 columnas x 3 filas) */
+        .puzzle-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 4px;
+            background: rgba(17, 24, 39, 0.7);
+            padding: 8px;
+            border-radius: 16px;
+            border: 2px solid rgba(56, 189, 248, 0.2);
+            margin: 0 auto 20px auto;
+            max-width: 360px;
+            width: 100%;
+        }
+
+        /* CASILLAS VACÍAS DEL TABLERO */
+        .board-slot {
+            aspect-ratio: 4 / 3;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            border: 1px dashed rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* ESTILO DE LAS PIEZAS */
+        .puzzle-piece {
+            width: 76px;
+            aspect-ratio: 4 / 3;
+            border-radius: 6px;
+            cursor: grab;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            touch-action: none; /* Crucial para móviles */
+            user-select: none;
+        }
+        .puzzle-piece:active { cursor: grabbing; }
+
+        /* BOTÓN CONTINUAR */
+        .btn-premium {
+            font-family: 'Poppins', sans-serif;
+            background: #ffffff;
+            color: #000000;
+            border: none;
+            padding: 12px 35px;
+            border-radius: 25px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255, 255, 255, 0.15);
+            transition: all 0.3s ease;
+            display: inline-block;
+        }
+        .btn-premium:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(255, 255, 255, 0.3); }
+
+        .hidden-btn { opacity: 0; pointer-events: none; transform: scale(0.9); transition: all 0.4s ease; }
+        .hidden-btn.show { opacity: 1; pointer-events: auto; transform: scale(1); }
+
+        /* ESCENA PREGUNTA */
+        .question-text {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.9rem;
+            line-height: 1.4;
+            margin-bottom: 35px;
+            font-style: italic;
+        }
+
+        .options-group { display: flex; justify-content: center; gap: 20px; }
+        .btn-choice { padding: 12px 40px; font-size: 1.05rem; border-radius: 25px; border: none; cursor: pointer; font-family: 'Poppins', sans-serif; transition: all 0.2s; }
+        .btn-yes { background: #10b981; color: white; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3); }
+        .btn-yes:hover { transform: scale(1.05); }
+        .btn-no { background: #ef4444; color: white; box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3); }
+        .btn-no:hover { transform: scale(1.05); }
+
+        .result-display { display: none; margin-top: 30px; animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        .reaction-emoji { font-size: 3.5rem; margin-bottom: 10px; display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes popIn { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+    <canvas id="canvas-confetti"></canvas>
+
+    <!-- ESCENA 1: ROMPECABEZAS -->
+    <div class="scene active" id="scene-puzzle">
+        <h2>Un respiro para tu mente</h2>
+        <p class="instruction">Arrastra las piezas de arriba hacia sus casillas correspondientes abajo</p>
+        
+        <!-- Almacén de piezas sueltas -->
+        <div class="pieces-pool" id="pieces-pool"></div>
+
+        <!-- Tablero destino fijo -->
+        <div class="puzzle-board" id="puzzle-board"></div>
+
+        <button class="btn-premium hidden-btn" id="next-scene-btn" onclick="goToQuestion()">Continuar ✨</button>
+    </div>
+
+    <!-- ESCENA 2: PREGUNTA -->
+    <div class="scene" id="scene-question">
+        <p class="question-text">¿Quisieras ir a ver <br><strong>La Odisea</strong> conmigo cuando salga?</p>
+        
+        <div class="options-group" id="actions-box">
+            <button class="btn-choice btn-yes" onclick="answer('si')">Sí</button>
+            <button class="btn-choice btn-no" onclick="answer('no')">No</button>
+        </div>
+
+        <div class="result-display" id="response-yes">
+            <span class="reaction-emoji">🎉🥳✨</span>
+            <p style="font-size: 1.05rem; font-weight: 300;">¡Siii! Me hace muy feliz. Lo organizaremos de la mejor manera para cuando se estrene. ¡Te espera una gran cita!</p>
+        </div>
+
+        <div class="result-display" id="response-no">
+            <span class="reaction-emoji">🥺🩹🍂</span>
+            <p style="font-size: 1.05rem; font-weight: 300; color: #9ca3af;">Oh... entiendo, no te preocupes. Igual aquí sigo apoyándote para lo que necesites en tus jornadas.</p>
+        </div>
+    </div>
+
+    <!-- Script táctil integrado para móviles -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dragula/3.7.3/dragula.min.js"></script>
+    <script>
+        const cols = 4;
+        const rows = 3;
+        const totalPieces = cols * rows; // 12 Piezas
+        let correctPlacements = 0;
+
+        window.onload = () => {
+            initGame();
+            initConfetti();
+        };
+
+        function initGame() {
+            const pool = document.getElementById('pieces-pool');
+            const board = document.getElementById('puzzle-board');
+
+            // 1. Generar la imagen del texto completo en un lienzo oculto
+            const canvas = document.createElement('canvas');
+            canvas.width = 400;
+            canvas.height = 300; // Proporción 4:3 para 12 piezas
+            const ctx = canvas.getContext('2d');
+            
+            let gradient = ctx.createLinearGradient(0, 0, 400, 300);
+            gradient.addColorStop(0, '#0284c7');
+            gradient.addColorStop(0.5, '#0369a1');
+            gradient.addColorStop(1, '#0f172a');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 400, 300);
+
+            ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(8, 8, 384, 284);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = 'bold 16px "Poppins", sans-serif';
+
+            const lines = [
+                "Vos podes con todo, hay momentos,",
+                "dias y turnos dificiles, que nos",
+                "hacen dudar, pero al final",
+                "todo eso pasará."
+            ];
+            
+            lines.forEach((line, index) => {
+                ctx.fillText(line, 200, 85 + (index * 26));
+            });
+
+            ctx.font = 'italic 28px "Cormorant Garamond", serif';
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillText("Tu puedes!", 200, 220);
+
+            // 2. Crear las casillas fijas en el tablero inferior
+            const containers = [pool];
+            const pieceWidth = 100; // 400 / 4
+            const pieceHeight = 100; // 300 / 3
+
+            for (let i = 0; i < totalPieces; i++) {
+                const slot = document.createElement('div');
+                slot.classList.add('board-slot');
+                slot.setAttribute('data-slot-id', i);
+                board.appendChild(slot);
+                containers.push(slot); // Registrar contenedor para la librería de arrastre
+            }
+
+            // 3. Crear y recortar las piezas de imagen correspondientes
+            let piecesArray = [];
+            for (let i = 0; i < totalPieces; i++) {
+                const pX = (i % cols) * pieceWidth;
+                const pY = Math.floor(i / cols) * pieceHeight;
+
+                const pCanvas = document.createElement('canvas');
+                pCanvas.width = pieceWidth;
+                pCanvas.height = pieceHeight;
+                const pCtx = pCanvas.getContext('2d');
+                pCtx.drawImage(canvas, pX, pY, pieceWidth, pieceHeight, 0, 0, pieceWidth, pieceHeight);
+
+                // Bordes sutiles en los cortes
+                pCtx.strokeStyle = 'rgba(0,0,0,0.2)';
+                pCtx.lineWidth = 2;
+                pCtx.strokeRect(0, 0, pieceWidth, pieceHeight);
+
+                const piece = document.createElement('div');
+                piece.classList.add('puzzle-piece');
+                piece.style.backgroundImage = `url(${pCanvas.toDataURL()})`;
+                piece.style.backgroundSize = '100% 100%';
+                piece.setAttribute('data-piece-id', i);
+
+                piecesArray.push(piece);
+            }
+
+            // Desordenar las piezas y meterlas al almacén de arriba
+            piecesArray.sort(() => Math.random() - 0.5);
+            piecesArray.forEach(p => pool.appendChild(p));
+
+            // 4. Inicializar Dragula (Maneja el arrastre perfecto en PC y táctil)
+            const drake = dragula(containers, {
+                accepts: function (el, target) {
+                    // Evita meter más de una pieza por casilla
+                    return target.classList.contains('board-slot') ? target.children.length === 0 : true;
+                }
+            });
+
+            drake.on('drop', function (el, target) {
+                if (target.classList.contains('board-slot')) {
+                    const slotId = target.getAttribute('data-slot-id');
+                    const pieceId = el.getAttribute('data-piece-id');
+
+                    // Si la pieza se soltó en la casilla correcta:
+                    if (slotId === pieceId) {
+                        el.style.cursor = 'default';
+                        // Bloquear la pieza para que ya no pueda moverse
+                        drake.removeConstraints(el);
+                        el.setAttribute('draggable', 'false');
+                        // Hacer que la pieza ocupe el 100% de la casilla para que calce perfecto
+                        el.style.width = '100%';
+                        el.style.height = '100%';
+                        checkWin();
+                    } else {
+                        // Si se equivocó, el sistema la regresa automáticamente arriba
+                        setTimeout(() => {
+                            pool.appendChild(el);
+                        }, 400);
+                    }
+                }
+            });
+        }
+
+        function checkWin() {
+            const boardSlots = document.querySelectorAll('.board-slot');
+            let correctCount = 0;
+
+            boardSlots.forEach(slot => {
+                if (slot.children.length > 0) {
+                    const slotId = slot.getAttribute('data-slot-id');
+                    const pieceId = slot.children[0].getAttribute('data-piece-id');
+                    if (slotId === pieceId) correctCount++;
+                }
+            });
+
+            if (correctCount === totalPieces) {
+                celebrate = true;
+                document.getElementById('next-scene-btn').classList.add('show');
+            }
+        }
+
+        function goToQuestion() {
+            celebrate = false;
+            document.getElementById('scene-puzzle').classList.remove('active');
+            document.getElementById('scene-question').classList.add('active');
+        }
+
+        function answer(option) {
+            document.getElementById('actions-box').style.display = 'none';
+            if (option === 'si') {
+                document.getElementById('response-yes').style.display = 'block';
+                celebrate = true;
+            } else {
+                document.getElementById('response-no').style.display = 'block';
+            }
+        }
+
+        // --- MOTOR DE CONFETI ---
+        let canvas, ctx, confettiParticles = [], celebrate = false;
+        function initConfetti() {
+            canvas = document.getElementById('canvas-confetti');
+            ctx = canvas.getContext('2d');
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+
+            for (let i = 0; i < 100; i++) {
+                confettiParticles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height - canvas.height,
+                    r: Math.random() * 6 + 4,
+                    d: Math.random() * canvas.height,
+                    color: `hsl(${Math.random() * 360}, 80%, 60%)`,
+                    tilt: Math.random() * 10 - 5,
+                    tiltAngleIncremental: Math.random() * 0.07 + 0.02,
+                    tiltAngle: 0
+                });
+            }
+            updateConfetti();
+        }
+
+        function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+
+        function updateConfetti() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if (celebrate) {
+                confettiParticles.forEach((p, idx) => {
+                    p.tiltAngle += p.tiltAngleIncremental;
+                    p.y += (Math.cos(p.d) + 3 + p.r / 2) / 2;
+                    p.x += Math.sin(p.tiltAngle);
+                    p.tilt = Math.sin(p.tiltAngle - idx / 3) * 15;
+
+                    if (p.y > canvas.height) {
+                        p.y = -20;
+                        p.x = Math.random() * canvas.width;
+                    }
+
+                    ctx.beginPath(); ctx.lineWidth = p.r; ctx.strokeStyle = p.color;
+                    ctx.moveTo(p.x + p.tilt + p.r / 2, p.y);
+                    ctx.lineTo(p.x + p.tilt, p.y + p.tilt + p.r / 2); ctx.stroke();
+                });
+            }
+            requestAnimationFrame(updateConfetti);
+        }
+    </script>
+</body>
+</html>
