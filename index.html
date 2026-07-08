@@ -1,370 +1,670 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<title>Una pequeña sorpresa</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Un mensaje especial ✨</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&display=swap" rel="stylesheet">
+    
+    <style>
+        /* --- ESTILOS GENERALES Y CONFIGURACIÓN --- */
+        html, body {
+            overflow: hidden;
+            width: 100%;
+            height: 100%;
+            position: fixed;
+            background: #0b0f19;
+            color: #f3f4f6;
+            font-family: 'Poppins', sans-serif;
+            margin: 0; padding: 0;
+        }
 
-<style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
 
-*{
-margin:0;
-padding:0;
-box-sizing:border-box;
-font-family:Segoe UI,sans-serif;
-}
+        /* Canvas para efectos visuales (Partículas, Confeti, Hojas) */
+        #fx-canvas {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 5;
+        }
 
-body{
-background:linear-gradient(135deg,#7bd389,#d9f7c8);
-height:100vh;
-display:flex;
-justify-content:center;
-align-items:center;
-overflow:hidden;
-}
+        /* Contenedor central principal */
+        .wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+            z-index: 10;
+        }
 
-#game,#question{
-text-align:center;
-}
+        /* Pantallas (Escenas) */
+        .scene {
+            display: none;
+            width: 100%;
+            max-width: 400px;
+            background: rgba(17, 24, 39, 0.65);
+            padding: 24px 20px;
+            border-radius: 24px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+            text-align: center;
+            animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
 
-h1{
-margin-bottom:15px;
-color:#1d4d36;
-}
+        .scene.active { display: block; }
 
-#board{
-width:420px;
-height:420px;
-display:grid;
-grid-template-columns:repeat(4,1fr);
-grid-template-rows:repeat(4,1fr);
-gap:2px;
-background:white;
-padding:2px;
-border-radius:15px;
-box-shadow:0 10px 25px rgba(0,0,0,.25);
-}
+        /* Fondo dinámico estilo Cine para la Escena 2 */
+        .scene-cinema {
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.85) 0%, rgba(88, 28, 135, 0.2) 100%);
+            border: 1px solid rgba(168, 85, 247, 0.2);
+            box-shadow: 0 0 40px rgba(168, 85, 247, 0.15);
+        }
 
-.tile{
+        /* --- CONTROLES DE AUDIO --- */
+        .audio-control {
+            position: absolute;
+            top: 16px; right: 16px;
+            z-index: 100;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+        }
 
-display:flex;
-justify-content:center;
-align-items:center;
-font-size:28px;
-font-weight:bold;
-background:#66bb6a;
-color:white;
-cursor:pointer;
-transition:.2s;
-user-select:none;
+        /* --- CONTADORES --- */
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            font-size: 0.85rem;
+            color: #9ca3af;
+            padding: 0 4px;
+        }
+        .stat-highlight { color: #4ade80; font-weight: 600; }
 
-}
+        /* --- DISEÑO DEL ROMPECABEZAS --- */
+        .puzzle-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 5px;
+            background: rgba(15, 23, 42, 0.6);
+            padding: 8px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            margin-bottom: 20px;
+            aspect-ratio: 4 / 3;
+            width: 100%;
+        }
 
-.tile:hover{
-transform:scale(1.05);
-}
+        .puzzle-piece {
+            width: 100%;
+            height: 100%;
+            border-radius: 6px;
+            cursor: pointer;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background-size: 360px 270px; /* Tamaño exacto del canvas base */
+            transition: transform 0.2s, border-color 0.2s;
+        }
 
-.empty{
-background:#eee;
-cursor:default;
-}
+        .puzzle-piece.selected {
+            border: 3px solid #22c55e !important;
+            box-shadow: 0 0 12px rgba(34, 197, 94, 0.6);
+            transform: scale(0.92);
+        }
 
-#finish{
+        /* --- BOTONES PREMIUM Y ACCIONES --- */
+        .btn-ui {
+            font-family: 'Poppins', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 500;
+            padding: 12px 28px;
+            border-radius: 30px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
 
-display:none;
-margin-top:25px;
+        .btn-green {
+            background: #22c55e; color: white;
+            box-shadow: 0 4px 15px rgba(34, 197, 94, 0.3);
+        }
+        .btn-green:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(34, 197, 94, 0.4); }
 
-}
+        .btn-purple {
+            background: #a855f7; color: white;
+            box-shadow: 0 4px 15px rgba(168, 85, 247, 0.3);
+        }
 
-#message{
+        .btn-escape {
+            background: rgba(255, 255, 255, 0.15);
+            color: #e5e7eb;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+        }
 
-margin:20px auto;
-font-size:22px;
-width:70%;
-line-height:1.5;
-color:#19452f;
-animation:aparece 1s;
+        /* --- TEXTOS ANIMADOS (MÁQUINA DE ESCRIBIR) --- */
+        .typewriter-box {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.55rem;
+            line-height: 1.4;
+            min-height: 80px;
+            margin-bottom: 25px;
+            color: #f3f4f6;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .cinema-title { font-size: 1.75rem; font-weight: 500; margin-bottom: 10px; }
+        .cinema-sub { font-size: 1.15rem; color: #cbd5e1; font-style: italic; margin-bottom: 25px; }
 
-}
+        .final-box { font-family: 'Cormorant Garamond', serif; font-size: 1.75rem; line-height: 1.5; }
 
-button{
+        /* --- COMPORTAMIENTOS DINÁMICOS POR JS --- */
+        .hidden-el { opacity: 0; pointer-events: none; transform: scale(0.95); transition: all 0.5s ease; }
+        .hidden-el.reveal { opacity: 1; pointer-events: auto; transform: scale(1); }
 
-padding:15px 35px;
-border:none;
-border-radius:40px;
-background:#2e7d32;
-color:white;
-font-size:20px;
-cursor:pointer;
-transition:.3s;
+        .btn-container {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+            position: relative;
+            min-height: 60px;
+        }
 
-}
-
-button:hover{
-
-transform:scale(1.08);
-
-}
-
-@keyframes aparece{
-
-from{
-opacity:0;
-transform:translateY(40px);
-}
-
-to{
-opacity:1;
-transform:translateY(0);
-}
-
-}
-
-.confetti{
-
-position:absolute;
-width:12px;
-height:12px;
-animation:fall linear forwards;
-
-}
-
-@keyframes fall{
-
-from{
-
-transform:translateY(-100px) rotate(0deg);
-
-}
-
-to{
-
-transform:translateY(120vh) rotate(720deg);
-
-}
-
-}
-
-#question{
-
-display:none;
-animation:aparece 1s;
-
-}
-
-#question h2{
-
-font-size:35px;
-margin-bottom:35px;
-color:#1d4d36;
-
-}
-
-#result{
-
-margin-top:30px;
-font-size:34px;
-font-weight:bold;
-
-}
-
-</style>
-
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
 </head>
-
 <body>
 
-<div id="game">
-
-<h1>🧩 Arma el rompecabezas</h1>
-
-<div id="board"></div>
-
-<div id="finish">
-
-<div id="message">
-
-Vos podes con todo, hay momentos, días y turnos difíciles, que nos hacen dudar, pero al final todo eso pasará.<br><br>
-
-<b>Tú puedes.</b>
-
-</div>
-
-<button onclick="nextPage()">Continuar ➜</button>
-
-</div>
-
-</div>
-
-<div id="question">
-
-<h2>¿Quisieras ir a ver <br><b>La Odisea</b> conmigo cuando salga?</h2>
-
-<button onclick="yes()">💚 Sí</button>
-
-<button onclick="nope()">😅 No</button>
-
-<div id="result"></div>
-
-</div>
-
-<script>
-
-let board=document.getElementById("board");
-
-let pieces=[];
-
-for(let i=1;i<=15;i++) pieces.push(i);
-
-pieces.push("");
-
-function shuffle(){
-
-do{
-
-pieces.sort(()=>Math.random()-.5);
-
-}while(!solvable());
-
-draw();
-
-}
-
-function solvable(){
-
-let inv=0;
-
-for(let i=0;i<15;i++){
-
-for(let j=i+1;j<16;j++){
-
-if(pieces[i]&&pieces[j]&&pieces[i]>pieces[j]) inv++;
-
-}
-
-}
-
-let row=4-Math.floor(pieces.indexOf("")/4);
-
-return (row%2===0)!=(inv%2===0);
-
-}
-
-function draw(){
-
-board.innerHTML="";
-
-pieces.forEach((p,i)=>{
-
-let d=document.createElement("div");
-
-d.className="tile";
-
-if(p==="") d.classList.add("empty");
-
-d.innerHTML=p;
-
-d.onclick=()=>move(i);
-
-board.appendChild(d);
-
-});
-
-}
-
-function move(i){
-
-let empty=pieces.indexOf("");
-
-let valid=[
-
-empty-1,
-
-empty+1,
-
-empty-4,
-
-empty+4
-
-];
-
-if(valid.includes(i)){
-
-if(empty%4==0 && i==empty-1)return;
-
-if(empty%4==3 && i==empty+1)return;
-
-[pieces[i],pieces[empty]]=[pieces[empty],pieces[i]];
-
-draw();
-
-check();
-
-}
-
-}
-
-function check(){
-
-for(let i=0;i<15;i++){
-
-if(pieces[i]!=i+1)return;
-
-}
-
-document.getElementById("finish").style.display="block";
-
-confetti();
-
-}
-
-shuffle();
-
-function confetti(){
-
-for(let i=0;i<180;i++){
-
-let c=document.createElement("div");
-
-c.className="confetti";
-
-c.style.left=Math.random()*100+"vw";
-
-c.style.background="hsl("+Math.random()*360+",100%,50%)";
-
-c.style.animationDuration=(2+Math.random()*3)+"s";
-
-document.body.appendChild(c);
-
-setTimeout(()=>c.remove(),5000);
-
-}
-
-}
-
-function nextPage(){
-
-document.getElementById("game").style.display="none";
-
-document.getElementById("question").style.display="block";
-
-}
-
-function yes(){
-
-confetti();
-
-document.getElementById("result").innerHTML="💚<br><br>¡¡Sabía que dirías que sí!!<br><br>Será una cita muy especial 😊";
-
-}
-
-function nope(){
-
-document.getElementById("result").innerHTML="😢<br><br>Bueno... igual quería intentarlo ❤️";
-
-}
-
-</script>
-
+    <!-- Botón para controlar música opcional -->
+    <button class="audio-control" id="audio-toggle" onclick="toggleBgm()">
+        <span>🎵</span> <span id="audio-status">Música: Apagada</span>
+    </button>
+
+    <!-- Lienzo interactivo de efectos especiales -->
+    <canvas id="fx-canvas"></canvas>
+
+    <div class="wrapper">
+        
+        <!-- PANTALLA 1: EL ROMPECABEZAS -->
+        <div class="scene active" id="scene-1">
+            <div class="stats-bar">
+                <div>Tiempo: <span id="timer-display" class="stat-highlight">00:00</span></div>
+                <div>Movimientos: <span id="moves-display" class="stat-highlight">0</span></div>
+            </div>
+            
+            <!-- Tablero Fijo -->
+            <div class="puzzle-grid" id="puzzle-board"></div>
+
+            <!-- Caja donde aparecerá el texto de éxito paso a paso -->
+            <div class="typewriter-box" id="puzzle-success-text"></div>
+
+            <button class="btn-ui btn-green hidden-el" id="to-scene-2-btn" onclick="changeScene(2)">Continuar ✨</button>
+        </div>
+
+        <!-- PANTALLA 2: LA INVITACIÓN DE CINE -->
+        <div class="scene scene-cinema" id="scene-2">
+            <div class="typewriter-box cinema-title" id="cinema-main-title"></div>
+            <div class="hidden-el" id="cinema-subtext">
+                <p class="cinema-sub">🎬<br><br>Prometo comprar las crispetas.<br>Y prometo no hacer spoilers...<br><span style="font-size:0.9rem; color:#9ca3af;">(o al menos intentarlo 😅)</span></p>
+                
+                <div class="btn-container" id="cinema-actions">
+                    <button class="btn-ui btn-green" id="btn-si-cinema" onclick="handleCinemaAnswer('si')">🟢 Sí, vamos</button>
+                    <button class="btn-ui btn-escape" id="btn-no-cinema" onmouseenter="escapeButton()" onclick="escapeButton()">激 Lo pensaré</button>
+                </div>
+            </div>
+
+            <!-- Respuestas dinámicas incorporadas en la misma tarjeta -->
+            <div class="hidden-el" id="res-si-box" style="display:none; margin-top: 20px;">
+                <p style="font-size: 2.5rem; margin-bottom: 10px;">🎉🥳</p>
+                <p style="font-size: 1.2rem; font-weight: 400; line-height: 1.5;">¡Sabía que tenía una oportunidad!<br>Ahora solo queda esperar que estrenen la película. 💚</p>
+                <button class="btn-ui btn-purple" style="margin-top:25px;" onclick="changeScene(3)">Siguiente ✨</button>
+            </div>
+
+            <div class="hidden-el" id="res-no-box" style="display:none; margin-top: 20px;">
+                <p style="font-size: 1.15rem; font-weight: 300; font-style: italic; color:#cbd5e1; margin-bottom: 15px;">Está bien... Solo quería intentarlo. 😊</p>
+                <button class="btn-ui btn-green" style="width:100%" onclick="resetCinemaAfterThink()">🟢 Sí, vamos</button>
+            </div>
+        </div>
+
+        <!-- PANTALLA 3: EL CIERRE SINCERO -->
+        <div class="scene" id="scene-3" style="background: rgba(10, 25, 18, 0.5); border: 1px solid rgba(34, 197, 94, 0.15);">
+            <div class="final-box">
+                <p style="font-size: 1.1rem; color: #a3e635; font-family:'Poppins'; font-weight:300; margin-bottom: 15px;">Gracias por llegar hasta aquí.</p>
+                <div id="final-typewriter-text" style="min-height: 140px;"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- CONFIGURACIÓN GLOBAL ---
+        const cols = 4, rows = 3, totalPieces = cols * rows; // Rejilla estable de 12 piezas
+        let boardOrder = [], selectedIdx = null;
+        let moves = 0, seconds = 0, timerInterval = null, puzzleSolved = false;
+        
+        // Efectos dinámicos del Canvas
+        let canvas, ctx, fxMode = "stars", fxParticles = [];
+
+        // Inicialización al cargar la ventana
+        window.onload = () => {
+            setupCanvas();
+            buildPuzzleData();
+            startTimer();
+            window.addEventListener('resize', resizeCanvas);
+        };
+
+        // --- GENERADOR DE AUDIO INTELIGENTE (SIN ARCHIVOS EXTERNOS) ---
+        let audioCtx = null;
+        let bgmNode = null;
+        let bgmPlaying = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playSoundEffect(type) {
+            initAudio();
+            if (!audioCtx) return;
+            
+            let osc = audioCtx.createOscillator();
+            let gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'click') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.08);
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.08);
+            } else if (type === 'win') {
+                // Fanfarria corta armónica
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, index) => {
+                    let o = audioCtx.createOscillator();
+                    let g = audioCtx.createGain();
+                    o.type = 'triangle';
+                    o.frequency.setValueAtTime(freq, audioCtx.currentTime + index * 0.1);
+                    g.gain.setValueAtTime(0.2, audioCtx.currentTime + index * 0.1);
+                    g.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + index * 0.1 + 0.3);
+                    o.connect(g); g.connect(audioCtx.destination);
+                    o.start(audioCtx.currentTime + index * 0.1);
+                    o.stop(audioCtx.currentTime + index * 0.1 + 0.3);
+                });
+            }
+        }
+
+        function toggleBgm() {
+            initAudio();
+            const txt = document.getElementById('audio-status');
+            if (!bgmPlaying) {
+                // Crear síntesis de melodía ambiental cíclica en segundo plano
+                bgmNode = audioCtx.createScriptProcessor(4096, 0, 1);
+                let lfo = 0;
+                bgmNode.onaudioprocess = (e) => {
+                    let out = e.outputBuffer.getChannelData(0);
+                    for (let i = 0; i < e.outputBuffer.length; i++) {
+                        lfo += 0.00005;
+                        // Acorde suave suspendido simulado mediante ondas senoidales matemáticas puras
+                        let sample = Math.sin(2 * Math.PI * 164.81 * (i / audioCtx.sampleRate) + Math.sin(lfo)*2) * 0.2 + 
+                                     Math.sin(2 * Math.PI * 220.00 * (i / audioCtx.sampleRate)) * 0.15 +
+                                     Math.sin(2 * Math.PI * 329.63 * (i / audioCtx.sampleRate)) * 0.1;
+                        out[i] = sample * 0.15; // Volumen seguro y sutil
+                    }
+                };
+                bgmNode.connect(audioCtx.destination);
+                bgmPlaying = true;
+                txt.innerText = "Música: Encendida";
+            } else {
+                if (bgmNode) { bgmNode.disconnect(); bgmNode = null; }
+                bgmPlaying = false;
+                txt.innerText = "Música: Apagada";
+            }
+        }
+
+        // --- SISTEMA DEL ROMPECABEZAS REJILLA ---
+        function buildPuzzleData() {
+            // Generar lienzo interno invisible con la tipografía limpia
+            const canvasImg = document.createElement('canvas');
+            canvasImg.width = 360;
+            canvasImg.height = 270;
+            const c = canvasImg.getContext('2d');
+            
+            // Degradado estético de fondo para el lienzo
+            let grad = c.createLinearGradient(0, 0, 360, 270);
+            grad.addColorStop(0, '#16a34a'); // Toques verdes sutiles combinados con profundidad
+            grad.addColorStop(0.6, '#1e3a8a');
+            grad.addColorStop(1, '#0f172a');
+            c.fillStyle = grad; c.fillRect(0, 0, 360, 270);
+
+            // Borde premium decorativo
+            c.strokeStyle = 'rgba(255,255,255,0.1)'; c.lineWidth = 4;
+            c.strokeRect(6, 6, 348, 258);
+
+            // Inyección del Mensaje Estructurado en el Canvas
+            c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+            c.font = '500 13px "Poppins", sans-serif';
+            c.fillText("Vos podés con todo.", 180, 55);
+            
+            c.font = '300 12px "Poppins", sans-serif';
+            c.fillText("Hay momentos, días y turnos difíciles", 180, 95);
+            c.fillText("que nos hacen dudar.", 180, 120);
+            
+            c.font = '500 13px "Poppins", sans-serif';
+            c.fillText("Pero también pasan.", 180, 160);
+            
+            c.font = '300 12px "Poppins", sans-serif';
+            c.fillText("Nunca olvidés lo capaz que sos.", 180, 200);
+
+            c.font = 'italic 22px "Cormorant Garamond", serif';
+            c.fillStyle = '#4ade80';
+            c.fillText("Tú puedes. 💚", 180, 238);
+
+            const packedImage = canvasImg.toDataURL();
+
+            // Preparar orden desordenado garantizado
+            boardOrder = Array.from({length: totalPieces}, (_, i) => i);
+            do {
+                boardOrder.sort(() => Math.random() - 0.5);
+            } while (boardOrder.every((val, idx) => val === idx));
+
+            drawBoard(packedImage);
+        }
+
+        function drawBoard(bg) {
+            const container = document.getElementById('puzzle-board');
+            container.innerHTML = '';
+
+            for (let i = 0; i < totalPieces; i++) {
+                const pieceId = boardOrder[i];
+                const xCoord = (pieceId % cols) * 90;
+                const yCoord = Math.floor(pieceId / cols) * 90;
+
+                const tile = document.createElement('div');
+                tile.classList.add('puzzle-piece');
+                tile.style.backgroundImage = `url(${bg})`;
+                tile.style.backgroundPosition = `-${xCoord}px -${yCoord}px`;
+
+                if (selectedIdx === i) tile.classList.add('selected');
+
+                tile.addEventListener('click', () => triggerTileSelection(i, bg));
+                container.appendChild(tile);
+            }
+        }
+
+        function triggerTileSelection(index, bg) {
+            if (puzzleSolved) return;
+            playSoundEffect('click');
+
+            if (selectedIdx === null) {
+                selectedIdx = index;
+                drawBoard(bg);
+            } else {
+                if (selectedIdx !== index) {
+                    let temp = boardOrder[selectedIdx];
+                    boardOrder[selectedIdx] = boardOrder[index];
+                    boardOrder[index] = temp;
+                    moves++;
+                    document.getElementById('moves-display').innerText = moves;
+                }
+                selectedIdx = null;
+                drawBoard(bg);
+                verifyWinState();
+            }
+        }
+
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                if (!puzzleSolved) {
+                    seconds++;
+                    let m = Math.floor(seconds / 60).toString().padStart(2, '0');
+                    let s = (seconds % 60).toString().padStart(2, '0');
+                    document.getElementById('timer-display').innerText = `${m}:${s}`;
+                }
+            }, 1000);
+        }
+
+        function verifyWinState() {
+            if (boardOrder.every((val, idx) => val === idx)) {
+                puzzleSolved = true;
+                clearInterval(timerInterval);
+                playSoundEffect('win');
+                
+                // Activar modo Confeti intenso
+                fxParticles = [];
+                fxMode = "confetti";
+                triggerVisualsCounter = 0;
+
+                // Bloquear piezas e iniciar máquina de escribir de victoria
+                document.querySelectorAll('.puzzle-piece').forEach(p => p.style.pointerEvents = 'none');
+                
+                setTimeout(() => {
+                    runTypewriter("puzzle-success-text", "¡Increíble! Lo lograste a la perfección. ✨", 50, () => {
+                        document.getElementById('to-scene-2-btn').classList.add('reveal');
+                    });
+                }, 400);
+            }
+        }
+
+        // --- SISTEMA MÁQUINA DE ESCRIBIR EFECTIVA ---
+        function runTypewriter(targetId, text, speed, callback) {
+            const el = document.getElementById(targetId);
+            el.innerHTML = "";
+            let i = 0;
+            function write() {
+                if (i < text.length) {
+                    if (text.charAt(i) === '\n') {
+                        el.innerHTML += '<br>';
+                    } else {
+                        el.innerHTML += text.charAt(i);
+                    }
+                    i++;
+                    setTimeout(write, speed);
+                } else if (callback) {
+                    callback();
+                }
+            }
+            write();
+        }
+
+        // --- NAVEGACIÓN ENTRE PANTALLAS ---
+        function changeScene(num) {
+            document.querySelectorAll('.scene').forEach(s => s.classList.remove('active'));
+            document.getElementById(`scene-${num}`).classList.add('active');
+
+            if (num === 2) {
+                // Iniciar escena Cine
+                runTypewriter("cinema-main-title", "¿Quisieras ir a ver\nLa Odisea conmigo cuando salga?", 60, () => {
+                    document.getElementById('cinema-subtext').classList.add('reveal');
+                });
+            } else if (num === 3) {
+                // Iniciar escena Final con hojas cayendo lentamente
+                fxParticles = [];
+                fxMode = "leaves";
+                runTypewriter("final-typewriter-text", "Solo quería recordarte algo...\n\nTe quiero muchísimo.\n\nAhora sí...\nVe y rómpela en ese turno. 🫂💚", 65);
+            }
+        }
+
+        // --- COMPORTAMIENTO INVITACIÓN CINE ---
+        let escapeCount = 0;
+        function escapeButton() {
+            const btn = document.getElementById('btn-no-cinema');
+            escapeCount++;
+
+            if (escapeCount <= 3) {
+                // El botón salta de forma divertida a posiciones aleatorias controladas dentro del contenedor
+                const xRange = Math.random() * 140 - 70; 
+                const yRange = Math.random() * 80 - 40;
+                btn.style.transform = `translate(${xRange}px, ${yRange}px)`;
+            } else {
+                // Al cuarto intento se rinde de manera juguetona
+                btn.style.transform = "translate(0, 0)";
+                btn.innerText = "Bueno... al menos piénsalo 😅";
+                btn.setAttribute("onclick", "handleCinemaAnswer('lo-pensare')");
+                btn.onmouseenter = null; // Quitar evento de escape
+            }
+        }
+
+        function handleCinemaAnswer(ans) {
+            document.getElementById('cinema-main-title').style.display = 'none';
+            document.getElementById('cinema-subtext').style.display = 'none';
+
+            if (ans === 'si') {
+                fxParticles = [];
+                fxMode = "confetti"; // Lluvia masiva de confeti de celebración
+                document.getElementById('res-si-box').style.display = 'block';
+                setTimeout(() => document.getElementById('res-si-box').classList.add('reveal'), 50);
+            } else {
+                document.getElementById('res-no-box').style.display = 'block';
+                setTimeout(() => document.getElementById('res-no-box').classList.add('reveal'), 50);
+            }
+        }
+
+        function resetCinemaAfterThink() {
+            // Si pulsa el botón "Sí" emergente tras el "Lo pensaré"
+            document.getElementById('res-no-box').style.display = 'none';
+            handleCinemaAnswer('si');
+        }
+
+        // --- MOTOR RENDIMIENTO VISUAL (PARTÍCULAS / CONFETI / HOJAS) ---
+        let triggerVisualsCounter = 0;
+        function setupCanvas() {
+            canvas = document.getElementById('fx-canvas');
+            ctx = canvas.getContext('2d');
+            resizeCanvas();
+            
+            // Generación inicial de cielo estrellado/partículas tenues
+            for(let i=0; i<40; i++) {
+                fxParticles.push(createParticle("stars"));
+            }
+            loopFX();
+        }
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        function createParticle(type) {
+            if (type === "stars") {
+                return {
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 2,
+                    speed: Math.random() * 0.3 + 0.1,
+                    alpha: Math.random() * 0.5 + 0.3
+                };
+            } else if (type === "confetti") {
+                return {
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * -20 - 10,
+                    size: Math.random() * 4 + 4,
+                    speedY: Math.random() * 3 + 2,
+                    speedX: Math.random() * 2 - 1,
+                    color: `hsl(${Math.random() * 360}, 85%, 60%)`,
+                    rotation: Math.random() * 360,
+                    rotationSpeed: Math.random() * 4 - 2
+                };
+            } else if (type === "leaves") {
+                return {
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * -40 - 10,
+                    size: Math.random() * 6 + 6,
+                    speedY: Math.random() * 0.8 + 0.6,
+                    speedX: Math.random() * 1 - 0.5,
+                    swaySpeed: Math.random() * 0.02 + 0.01,
+                    swayOffset: Math.random() * 100,
+                    alpha: Math.random() * 0.4 + 0.5
+                };
+            }
+        }
+
+        function loopFX() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (fxMode === "stars") {
+                ctx.fillStyle = "rgba(255,255,255,0.4)";
+                fxParticles.forEach(p => {
+                    p.y -= p.speed;
+                    if (p.y < 0) p.y = canvas.height;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            } 
+            else if (fxMode === "confetti") {
+                // Rellenar continuamente confeti si hay pocos en pantalla
+                if (fxParticles.length < 80) {
+                    fxParticles.push(createParticle("confetti"));
+                }
+                fxParticles.forEach((p, idx) => {
+                    p.y += p.speedY;
+                    p.x += p.speedX;
+                    p.rotation += p.rotationSpeed;
+
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rotation * Math.PI / 180);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 1.5);
+                    ctx.restore();
+
+                    if (p.y > canvas.height) fxParticles.splice(idx, 1);
+                });
+            } 
+            else if (fxMode === "leaves") {
+                if (fxParticles.length < 25) {
+                    fxParticles.push(createParticle("leaves"));
+                }
+                fxParticles.forEach((p, idx) => {
+                    p.y += p.speedY;
+                    // Efecto vaivén fluido de hoja cayendo en primavera
+                    p.x += p.speedX + Math.sin(p.y * p.swaySpeed + p.swayOffset) * 0.4;
+
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(Math.sin(p.y * 0.02) * 0.3);
+                    
+                    // Dibujar silueta simple de hoja verde menta suave
+                    ctx.fillStyle = `rgba(74, 222, 128, ${p.alpha})`;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, p.size, p.size / 2, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+
+                    if (p.y > canvas.height) fxParticles.splice(idx, 1);
+                });
+            }
+
+            requestAnimationFrame(loopFX);
+        }
+    </script>
 </body>
-
 </html>
